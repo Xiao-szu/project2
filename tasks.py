@@ -59,7 +59,25 @@ def plot_regions(ax, xx, yy, region, X, y):
 # Task #1, slides 47–49 — probability maps for each classifier
 def plot_probabilities(axes, xx, yy, probabilities, class_names):
     # TODO B: one panel per class, same 0..1 levels and meaningful colorbars.
-    raise NotImplementedError("TODO B: class probability maps")
+    if probabilities.shape[-1] != len(class_names):
+        raise ValueError(f"概率列数 {probabilities.shape[-1]} 与类别数 {len(class_names)} 不一致")
+    levels = np.linspace(0.0, 1.0, 11)
+    for k, (ax, name) in enumerate(zip(axes, class_names)):
+        p = probabilities[..., k]
+        filled = ax.contourf(xx, yy, p, levels=levels, cmap="viridis", vmin=0.0, vmax=1.0)
+        bar = ax.figure.colorbar(filled, ax=ax, ticks=[0.0, 0.5, 1.0], fraction=0.046, pad=0.03)
+        bar.set_label("Predicted probability", fontsize=8)
+        bar.ax.tick_params(labelsize=7)
+        ax.set_title(f"P({name})", fontsize=10)
+        ax.set_xlabel(LABEL_X3)
+        ax.set_ylabel(LABEL_X4)
+        ax.set_xlim(float(xx.min()), float(xx.max()))
+        ax.set_ylim(float(yy.min()), float(yy.max()))
+        # 标出讲义里的探头 A，三块图看的是同一个位置
+        ax.plot(*PROBE_A, marker="o", markersize=8, markerfacecolor="none",
+                markeredgecolor="white", markeredgewidth=1.2)
+        ax.annotate("A", PROBE_A, xytext=(6, 6), textcoords="offset points",
+                    color="white", fontsize=9, fontweight="bold")
 
 
 # Task #2, slides 50–52 — binary decision plane
