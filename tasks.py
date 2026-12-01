@@ -84,7 +84,38 @@ def plot_probabilities(axes, xx, yy, probabilities, class_names):
 def plot_boundary_3d(ax, model, X, y):
     # TODO C: observed points + linear binary 0.5 boundary plane.
     # The supplied binary model is fitted in raw feature units.
-    raise NotImplementedError("TODO C: 3D decision boundary")
+    if getattr(model, "coef_", None) is None or model.coef_.shape != (1, 3):
+        raise ValueError("这个任务需要一个三特征二分类模型，收到的系数形状是 "
+                         f"{None if getattr(model, 'coef_', None) is None else model.coef_.shape}")
+    weights = model.coef_[0]
+    intercept = float(model.intercept_[0])
+    if weights[2] == 0:
+        raise ValueError("x4 的系数为 0，边界平面无法解出 x4")
+
+    # 在 (x2, x3) 上取网格，再解 s = 0 得到该处的 x4，这正是 s = 0 的平面
+    x2 = np.linspace(X[:, 0].min(), X[:, 0].max(), 25)
+    x3 = np.linspace(X[:, 1].min(), X[:, 1].max(), 25)
+    g2, g3 = np.meshgrid(x2, x3)
+    g4 = -(weights[0] * g2 + weights[1] * g3 + intercept) / weights[2]
+    # 平面会解到数据范围之外，裁掉落在坐标框外的部分，图才不会被一块大灰布盖住
+    z_lo, z_hi = float(X[:, 2].min()), float(X[:, 2].max())
+    g4 = np.where((g4 < z_lo) | (g4 > z_hi), np.nan, g4)
+    ax.plot_surface(g2, g3, g4, color="#9AA0A6", alpha=0.32, linewidth=0,
+                    antialiased=True, label="P(virginica) = 0.5")
+
+    for value, color, name in zip(model.classes_, ("#DD8452", "#55A868"), ("versicolor", "virginica")):
+        mask = y == value
+        ax.scatter(X[mask, 0], X[mask, 1], X[mask, 2], s=14, color=color,
+                   edgecolor="white", linewidth=0.3, label=f"{name} (measured)", depthshade=False)
+
+    ax.set_xlabel("Sepal width $x_2$ (cm)", labelpad=6)
+    ax.set_ylabel("Petal length $x_3$ (cm)", labelpad=6)
+    ax.set_zlabel("Petal width $x_4$ (cm)", labelpad=6)
+    ax.set_zlim(z_lo, z_hi)
+    ax.set_box_aspect((1.0, 1.0, 0.85))
+    ax.view_init(elev=22, azim=-58)
+    ax.tick_params(labelsize=7)
+    ax.legend(loc="upper left", fontsize=7, frameon=True)
 
 
 # Task #3, slide 53 — probabilities in 3D
