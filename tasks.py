@@ -48,7 +48,12 @@ def _scatter_measured(ax, X, y, size=16):
 # Task #1, slides 43–46 — 2D decision regions
 def plot_regions(ax, xx, yy, region, X, y):
     # TODO A: contourf for predicted labels, scatter for measured labels, axis units.
-    raise NotImplementedError("TODO A: 2D decision regions")
+    _class_grid(ax, xx, yy, region)
+    _scatter_measured(ax, X, y)
+    ax.set_xlabel(LABEL_X3)
+    ax.set_ylabel(LABEL_X4)
+    ax.grid(alpha=0.25, linewidth=0.4)
+    _species_legend(ax)
 
 
 # Task #1, slides 47–49 — probability maps for each classifier
