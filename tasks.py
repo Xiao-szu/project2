@@ -122,10 +122,70 @@ def plot_boundary_3d(ax, model, X, y):
 def plot_probability_3d(ax, model, X, y):
     # TODO D: sample a 3D grid and show a class probability with a fixed scale.
     # Supplement the volume with slices if helpful. Label all three features.
-    raise NotImplementedError("TODO D: 3D probability view")
+    axes = [np.linspace(X[:, j].min(), X[:, j].max(), 11) for j in range(3)]
+    g2, g3, g4 = np.meshgrid(*axes, indexing="ij")
+    probes = np.column_stack([g2.ravel(), g3.ravel(), g4.ravel()])
+    # 类别要先看 model.classes_，这里二分类模型是 [1, 2]
+    column = list(model.classes_).index(2)
+    p_virginica = model.predict_proba(probes)[:, column]
+
+    dots = ax.scatter(probes[:, 0], probes[:, 1], probes[:, 2], c=p_virginica,
+                      cmap="viridis", vmin=0.0, vmax=1.0, s=7, alpha=0.75,
+                      depthshade=False, label="probe, coloured by P(virginica)")
+    bar = ax.figure.colorbar(dots, ax=ax, shrink=0.62, pad=0.10, ticks=[0.0, 0.5, 1.0])
+    bar.set_label("P(virginica at probe)", fontsize=8)
+    bar.ax.tick_params(labelsize=7)
+
+    for value, color, name in zip(model.classes_, ("#DD8452", "#55A868"), ("versicolor", "virginica")):
+        mask = y == value
+        ax.scatter(X[mask, 0], X[mask, 1], X[mask, 2], s=26, facecolor="none",
+                   edgecolor=color, linewidth=1.0, label=f"{name} (observed)")
+
+    ax.set_xlabel("Sepal width $x_2$ (cm)", labelpad=6)
+    ax.set_ylabel("Petal length $x_3$ (cm)", labelpad=6)
+    ax.set_zlabel("Petal width $x_4$ (cm)", labelpad=6)
+    ax.view_init(elev=20, azim=-60)
+    ax.tick_params(labelsize=7)
+    ax.legend(loc="upper left", fontsize=7, frameon=True)
 
 
 # Task #4, slides 54–57 — optional hook for a saved-state extension
 def draw_frame(ax, state, grid, shape, X, y):
     # Optional Task 4 extension: use a saved (W,b) pair, without retraining.
-    raise NotImplementedError("Optional TODO: learning animation")
+    weights, bias = state
+    if weights.shape != (2, 3) or bias.shape != (3,):
+        raise ValueError(f"状态形状应为 (2,3)/(3,)，收到 {weights.shape}/{bias.shape}")
+    # 保存的状态是标准化之后的 (petal length, petal width)，grid 必须已经标准化
+    labels = (grid @ weights + bias).argmax(axis=1).reshape(shape)
+    _class_grid(ax, np.linspace(0.6, 7.3, shape[1]), np.linspace(-0.1, 2.8, shape[0]),
+                labels, alpha=0.35)
+    _scatter_measured(ax, X, y, size=10)
+    ax.set_xlabel(LABEL_X3)
+    ax.set_ylabel(LABEL_X4)
+    ax.tick_params(labelsize=7)
+
+
+def plot_learning_replay(epochs, states, history, X, y, grid, shape, axs):
+    """ 把保存下来的 (W, b) 逐帧画出来，配上准确率曲线。"""
+    for ax, epoch in zip(axs[:3], epochs):
+        # states 是 npz 文件对象，按名字取第 epoch 组参数
+        draw_frame(ax, (states["weights"][epoch], states["biases"][epoch]), grid, shape, X, y)
+        ax.set_title(f"Epoch {epoch}", fontsize=9)
+        _species_legend(ax, loc="lower right")
+
+    ax = axs[3]
+    ax.plot(history["epoch"], history["train_accuracy"], color="#4C72B0", linewidth=1.2, label="Training examples")
+    ax.plot(history["epoch"], history["val_accuracy"], color="#DD8452", linewidth=1.2,
+            linestyle="--", label="Validation examples")
+    for epoch in epochs:
+        ax.axvline(epoch, color="#999999", linewidth=0.6, linestyle=":")
+        index = int(np.flatnonzero(history["epoch"] == epoch)[0])
+        accuracy = float(history["val_accuracy"][index])
+        ax.annotate(f"{epoch}: {accuracy * 100:.1f}%", (epoch, accuracy),
+                    xytext=(4, -12), textcoords="offset points", fontsize=7)
+    ax.set_xlabel("Epoch (one pass through training examples)")
+    ax.set_ylabel("Accuracy")
+    ax.set_ylim(0.0, 1.05)
+    ax.grid(alpha=0.3, linewidth=0.4)
+    ax.legend(fontsize=7, loc="lower right")
+    ax.set_title("Accuracy of the saved states", fontsize=9)
