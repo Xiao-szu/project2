@@ -1,6 +1,8 @@
 """Complete the four original visualization tasks. Keep plotting separate from fitting."""
-import numpy as np
+import matplotlib
+matplotlib.use("Agg")        # 只存图、不弹窗；main.py 里也是这么设的
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.colors import BoundaryNorm, ListedColormap
 
 # 三个物种的固定配色：蓝 setosa、橙 versicolor、绿 virginica
@@ -15,7 +17,7 @@ LABEL_X4 = "Petal width $x_4$ (cm)"
 
 
 def _species_legend(ax, extra=None, loc="upper left"):
-    """文字稍微固定一下，避免每个面板各写一套。"""
+    """文字稍微固定一下，避免每个面板都要写一套。"""
     handles, labels = ax.get_legend_handles_labels()
     if extra:
         handles += [handle for handle, _ in extra]
@@ -166,7 +168,7 @@ def draw_frame(ax, state, grid, shape, X, y):
 
 
 def plot_learning_replay(epochs, states, history, X, y, grid, shape, axs):
-    """ 把保存下来的 (W, b) 逐帧画出来，配上准确率曲线。"""
+    """Task #4 的具体做法：把保存下来的 (W, b) 逐帧画出来，配上准确率曲线。"""
     for ax, epoch in zip(axs[:3], epochs):
         # states 是 npz 文件对象，按名字取第 epoch 组参数
         draw_frame(ax, (states["weights"][epoch], states["biases"][epoch]), grid, shape, X, y)
@@ -189,3 +191,50 @@ def plot_learning_replay(epochs, states, history, X, y, grid, shape, axs):
     ax.grid(alpha=0.3, linewidth=0.4)
     ax.legend(fontsize=7, loc="lower right")
     ax.set_title("Accuracy of the saved states", fontsize=9)
+
+
+def replay_extension(out="outputs/learning_replay.png", epochs=(0, 15, 300)):
+    """Task #4 的成品：不重新训练，只把 data/ 里保存的状态回放成一张图。
+
+    六个核心图由 main.py 生成，这个函数补上第七张图；路径都相对本文件，
+    所以从任何目录执行 python tasks.py 都能跑。
+    """
+    from pathlib import Path
+
+    from sklearn.datasets import load_iris
+    from sklearn.model_selection import train_test_split
+    from sklearn.preprocessing import StandardScaler
+
+    root = Path(__file__).resolve().parent
+    iris = load_iris()
+    X, y = iris.data[:, 2:4], iris.target
+
+    # 与 main.py 完全相同的切分，保证标准化参数和训练时一致
+    train, _ = train_test_split(np.arange(len(y)), test_size=0.3, stratify=y, random_state=42)
+    scaler = StandardScaler().fit(X[train])
+
+    xx, yy = np.meshgrid(np.linspace(0.6, 7.3, 160), np.linspace(-0.1, 2.8, 120))
+    grid = scaler.transform(np.c_[xx.ravel(), yy.ravel()])
+
+    states = np.load(root / "data/learning_states.npz")
+    table = np.genfromtxt(root / "data/learning_history.csv", delimiter=",", names=True)
+    history = {name: np.asarray(table[name], dtype=float) for name in table.dtype.names}
+
+    fig, axs = plt.subplots(1, 4, figsize=(16, 3.8), layout="constrained")
+    plot_learning_replay(epochs, states, history, X, y, grid, xx.shape, axs)
+
+    target = root / out
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(target, dpi=170)
+    plt.close(fig)
+
+    for epoch in epochs:
+        index = int(np.flatnonzero(history["epoch"] == epoch)[0])
+        print(f"epoch {epoch:3d}  train={history['train_accuracy'][index]:.3f}  "
+              f"val={history['val_accuracy'][index]:.3f}")
+    print("SAVED", target)
+    return target
+
+
+if __name__ == "__main__":
+    replay_extension()
